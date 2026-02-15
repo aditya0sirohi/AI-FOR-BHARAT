@@ -19,6 +19,26 @@ An AI-powered assistant designed to help Indian citizens, particularly in rural 
 - Voice-first interaction preference
 - Trust government sources over private platforms
 
+## MVP Scope (Hackathon Version)
+
+### What We're Building Now
+- **Web-based AI assistant**: Simple, accessible web interface
+- **Structured scheme dataset**: JSON-based scheme repository
+- **Deterministic eligibility filtering**: Rule-based matching logic
+- **LLM-powered reasoning**: Natural language explanations and guidance
+- **Simple, accessible UI**: Clean interface optimized for rural users
+- **Core languages**: Hindi and English support
+
+### Future Scope (Scalable Architecture)
+- **AWS Bedrock integration**: Production-grade LLM infrastructure
+- **OpenSearch vector retrieval**: Semantic search capabilities
+- **Voice-first interface**: Speech recognition and synthesis
+- **Mobile application**: Native Android/iOS apps
+- **API Gateway + Lambda deployment**: Serverless cloud architecture
+- **Telephony/IVR integration**: Feature phone accessibility
+- **Advanced caching**: Redis and CDN layers
+- **Microservices architecture**: Distributed, scalable services
+
 ## Functional Requirements
 
 ### Core Features
@@ -100,21 +120,38 @@ An AI-powered assistant designed to help Indian citizens, particularly in rural 
 - **Government Compliance**: Adhere to Digital India guidelines
 
 ### Technical Requirements
-- **Platform Support**: Android 6.0+, iOS 12+, Web browser
+
+#### MVP Phase
+- **Platform Support**: Modern web browsers (Chrome, Firefox, Safari)
+- **Backend**: Python FastAPI
+- **Frontend**: React.js with responsive design
+- **Database**: JSON files or SQLite for scheme data
+- **Deployment**: Single server or cloud VM
+
+#### Future Phase
+- **Platform Support**: Android 6.0+, iOS 12+, Progressive Web App
 - **Device Compatibility**: Entry-level smartphones (2GB RAM)
 - **Network Tolerance**: Work on slow/unstable connections
 - **Storage**: < 100MB app size, minimal local storage
+- **Infrastructure**: AWS Lambda, API Gateway, OpenSearch
 
 ## Integration Requirements
 
-### Government APIs
+### MVP Phase
+- **Static scheme data**: Curated JSON dataset from government sources
+- **LLM API**: OpenAI/Anthropic for reasoning and explanations
+- **Basic translation**: Simple language switching
+
+### Future Integration
+
+#### Government APIs
 - **MyGov API**: Central government schemes
 - **State Government APIs**: State-specific schemes
 - **DigiLocker**: Document verification
 - **Aadhaar Authentication**: Identity verification
 - **UMANG Integration**: Unified government services
 
-### Third-Party Services
+#### Third-Party Services
 - **Google Speech-to-Text**: Voice recognition
 - **Google Translate**: Language translation
 - **Maps Integration**: Location-based services

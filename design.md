@@ -1,8 +1,45 @@
 # AI Assistant for Indian Government Schemes - Design Document
 
+## Design Decisions
+
+To ensure feasibility within hackathon constraints, the system is implemented as a modular monolithic architecture. The architecture is designed for scalability but currently prioritizes clarity, performance, and rapid deployment.
+
 ## System Architecture
 
-### High-Level Architecture
+### High-Level Architecture (Solo MVP)
+
+```
+┌─────────────────────────────────────────┐
+│         User (Web UI)                   │
+│    (React.js - Hindi/English)           │
+└─────────────────┬───────────────────────┘
+                  │
+                  ↓
+┌─────────────────────────────────────────┐
+│       FastAPI Backend                   │
+│  (Python - Single Service)              │
+└─────────────────┬───────────────────────┘
+                  │
+                  ↓
+┌─────────────────────────────────────────┐
+│  Structured Scheme Filtering            │
+│  (Python Logic - Rule-based)            │
+└─────────────────┬───────────────────────┘
+                  │
+                  ↓
+┌─────────────────────────────────────────┐
+│  LLM (Reasoning + Simplification)       │
+│  (OpenAI/Anthropic API)                 │
+└─────────────────┬───────────────────────┘
+                  │
+                  ↓
+┌─────────────────────────────────────────┐
+│      Formatted Response                 │
+│  (JSON → User-friendly text)            │
+└─────────────────────────────────────────┘
+```
+
+### Future Architecture (Scalable Production)
 
 ```
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
@@ -37,24 +74,50 @@
                     └───────────────────────────┘
 ```
 
-### Component Details
+### MVP Component Details
 
-#### 1. Client Layer
+#### 1. Web Frontend (React.js)
+- Simple, clean interface with large buttons
+- Hindi/English language toggle
+- Text-based chat interface
+- Responsive design for mobile browsers
+- No authentication required for MVP
 
-**Mobile Application (React Native)**
+#### 2. FastAPI Backend
+- Single Python service handling all requests
+- RESTful API endpoints
+- Session management (in-memory for MVP)
+- LLM API integration
+- Scheme filtering logic
+
+#### 3. Scheme Data Layer
+- JSON files containing scheme information
+- Structured eligibility criteria
+- Multi-language content (Hindi/English)
+- Easy to update and version control
+
+#### 4. LLM Integration
+- OpenAI or Anthropic API
+- Prompt engineering for scheme explanations
+- Context-aware responses
+- Fallback to rule-based responses
+
+### Future Component Details
+
+#### Mobile Application (React Native)
 - Cross-platform iOS/Android app
 - Offline-first architecture with local caching
 - Voice recording and playback capabilities
 - Push notification support
 - Biometric authentication integration
 
-**Web Portal (Progressive Web App)**
+#### Web Portal (Progressive Web App)
 - Responsive design for desktop/mobile browsers
 - Service worker for offline functionality
 - Web Speech API integration
 - Installable PWA for app-like experience
 
-**Voice Gateway (Telephony)**
+#### Voice Gateway (Telephony)
 - IVR system for feature phone users
 - Integration with telecom providers
 - SMS-based interactions
@@ -107,7 +170,46 @@
 
 ## Database Design
 
-### User Profile Schema
+### MVP Data Structure (JSON-based)
+
+#### Scheme Data Format
+```json
+{
+  "scheme_id": "pm-kisan-2024",
+  "scheme_name": {
+    "en": "PM-KISAN Samman Nidhi",
+    "hi": "पीएम किसान सम्मान निधि"
+  },
+  "description": {
+    "en": "Income support to farmer families",
+    "hi": "किसान परिवारों को आय सहायता"
+  },
+  "category": "agriculture",
+  "implementing_ministry": "Ministry of Agriculture",
+  "eligibility": {
+    "occupation": ["farmer", "agricultural_worker"],
+    "land_holding": {"max": 2, "unit": "hectares"},
+    "income": {"max": 200000, "unit": "annual"}
+  },
+  "benefits": {
+    "type": "financial",
+    "amount": 6000,
+    "frequency": "annual",
+    "description": {
+      "en": "₹6000 per year in three installments",
+      "hi": "तीन किस्तों में प्रति वर्ष ₹6000"
+    }
+  },
+  "documents_required": ["aadhaar", "bank_account", "land_records"],
+  "application_process": {
+    "en": "Apply online at pmkisan.gov.in or visit nearest CSC",
+    "hi": "pmkisan.gov.in पर ऑनलाइन आवेदन करें या निकटतम CSC पर जाएं"
+  },
+  "status": "active"
+}
+```
+
+### Future Database Schema (PostgreSQL)
 
 ```sql
 -- Users table
@@ -229,13 +331,89 @@ CREATE TABLE scheme_applications (
 
 ## AI/ML Architecture
 
-### Natural Language Processing Pipeline
+### MVP Implementation
+
+#### Simple Eligibility Matching
+```python
+def check_eligibility(user_profile, scheme):
+    """Deterministic rule-based eligibility checking"""
+    criteria = scheme['eligibility']
+    
+    # Check occupation
+    if user_profile['occupation'] not in criteria.get('occupation', []):
+        return False, "Occupation does not match"
+    
+    # Check income
+    if 'income' in criteria:
+        if user_profile['annual_income'] > criteria['income']['max']:
+            return False, f"Income exceeds limit of ₹{criteria['income']['max']}"
+    
+    # Check location
+    if 'location' in criteria:
+        if user_profile['state'] not in criteria['location']:
+            return False, "Scheme not available in your state"
+    
+    return True, "You are eligible!"
+
+def filter_schemes(user_profile, all_schemes):
+    """Filter schemes based on user profile"""
+    eligible_schemes = []
+    
+    for scheme in all_schemes:
+        is_eligible, reason = check_eligibility(user_profile, scheme)
+        if is_eligible:
+            eligible_schemes.append({
+                'scheme': scheme,
+                'match_score': calculate_relevance(user_profile, scheme)
+            })
+    
+    # Sort by relevance
+    return sorted(eligible_schemes, key=lambda x: x['match_score'], reverse=True)
+```
+
+#### LLM Integration for Explanations
+```python
+def generate_explanation(scheme, user_profile, language='hi'):
+    """Use LLM to generate user-friendly explanations"""
+    
+    prompt = f"""
+    Explain this government scheme in simple {language} language:
+    
+    Scheme: {scheme['scheme_name'][language]}
+    Benefits: {scheme['benefits']['description'][language]}
+    Eligibility: {format_eligibility(scheme['eligibility'], language)}
+    
+    User Profile:
+    - Occupation: {user_profile['occupation']}
+    - Location: {user_profile['location']}
+    - Income: ₹{user_profile['annual_income']}
+    
+    Provide:
+    1. Simple explanation of the scheme
+    2. Why this user is eligible
+    3. How to apply
+    4. What documents are needed
+    
+    Keep it conversational and easy to understand.
+    """
+    
+    response = llm_api.generate(prompt)
+    return response
+```
+
+### Future AI/ML Architecture
+
+#### Natural Language Processing Pipeline
+
+### Future AI/ML Architecture
+
+#### Natural Language Processing Pipeline
 
 ```
 Voice Input → Speech-to-Text → Language Detection → Intent Classification → Entity Extraction → Response Generation → Text-to-Speech → Voice Output
 ```
 
-#### 1. Speech Processing
+#### Speech Processing
 **Speech-to-Text (STT)**
 - Google Cloud Speech-to-Text API
 - Support for Indian English and regional languages
@@ -359,6 +537,28 @@ Assistant: "बहुत अच्छा! आप PM आवास योजना
 
 ### Backend Technology Stack
 
+#### MVP Stack
+**Backend:**
+- Python 3.9+ with FastAPI
+- Pydantic for data validation
+- LLM API client (OpenAI/Anthropic)
+
+**Data Storage:**
+- JSON files for scheme data
+- In-memory session storage
+
+**Deployment:**
+- Single server or cloud VM
+- Docker container
+- Nginx for serving frontend
+
+**Frontend:**
+- React.js with TypeScript
+- Tailwind CSS for styling
+- Axios for API calls
+
+#### Future Production Stack
+
 **Programming Languages:**
 - Python (FastAPI) for AI services
 - Node.js (Express) for API gateway
@@ -394,7 +594,33 @@ Assistant: "बहुत अच्छा! आप PM आवास योजना
 
 ### Deployment Architecture
 
-**Cloud Infrastructure (AWS/Azure/GCP):**
+#### MVP Deployment (Single Server)
+```
+┌─────────────────────────────────┐
+│   Cloud VM / Local Server       │
+│                                 │
+│  ┌──────────────────────────┐  │
+│  │   Nginx (Port 80/443)    │  │
+│  │   - Serve React build    │  │
+│  │   - Reverse proxy to API │  │
+│  └──────────┬───────────────┘  │
+│             │                   │
+│  ┌──────────┴───────────────┐  │
+│  │   FastAPI (Port 8000)    │  │
+│  │   - API endpoints        │  │
+│  │   - LLM integration      │  │
+│  │   - Scheme filtering     │  │
+│  └──────────┬───────────────┘  │
+│             │                   │
+│  ┌──────────┴───────────────┐  │
+│  │   JSON Files             │  │
+│  │   - Scheme data          │  │
+│  │   - Config files         │  │
+│  └──────────────────────────┘  │
+└─────────────────────────────────┘
+```
+
+#### Future Cloud Infrastructure (AWS/Azure/GCP)
 ```
 ┌─────────────────┐
 │   CDN           │ ← Static assets, app downloads
@@ -615,3 +841,27 @@ jobs:
 - Database connection failures
 
 This design provides a comprehensive foundation for building an AI assistant that serves Indian citizens effectively, with special focus on accessibility, multilingual support, and offline capabilities for rural users.
+
+## MVP vs Future: Key Differences
+
+### MVP (Hackathon-Ready)
+- **Architecture**: Modular monolith (single FastAPI service)
+- **Data**: JSON files with structured scheme data
+- **Eligibility**: Deterministic rule-based filtering
+- **AI**: LLM for explanations and simplification only
+- **Interface**: Web-based text chat
+- **Languages**: Hindi and English
+- **Deployment**: Single server/VM with Docker
+- **Timeline**: 2-3 days for core functionality
+
+### Future (Production-Scale)
+- **Architecture**: Microservices with API Gateway
+- **Data**: PostgreSQL + OpenSearch vector database
+- **Eligibility**: ML-powered matching with semantic search
+- **AI**: Full NLP pipeline with voice recognition
+- **Interface**: Mobile apps + voice + web + telephony
+- **Languages**: 10+ Indian languages with dialects
+- **Deployment**: AWS Lambda + Bedrock + CloudFront
+- **Timeline**: 6-12 months for full implementation
+
+The MVP approach ensures rapid development while maintaining a clear path to scale. The modular design allows individual components to be upgraded independently as the system matures.
